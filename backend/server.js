@@ -16,6 +16,29 @@ app.use(express.json());
 const now = () => new Date().toISOString();
 const uid = (prefix) => `${prefix}-${crypto.randomBytes(4).toString('hex')}`;
 const clone = (value) => JSON.parse(JSON.stringify(value));
+const INVENTORY_CATEGORIES = ['Blanket', 'Jacket', 'Sweater'];
+
+function summarizeInventory(donations) {
+  const byCategory = INVENTORY_CATEGORIES.map((category) => {
+    const categoryDonations = donations.filter((donation) => donation.category === category);
+    return {
+      category,
+      total: categoryDonations.reduce((sum, donation) => sum + donation.quantity, 0),
+      available: categoryDonations.reduce((sum, donation) => sum + donation.available, 0),
+      reserved: categoryDonations.reduce((sum, donation) => sum + donation.reserved, 0),
+      claimed: categoryDonations.reduce((sum, donation) => sum + donation.claimed, 0),
+      delivered: categoryDonations.reduce((sum, donation) => sum + donation.delivered, 0),
+    };
+  });
+  return byCategory.reduce((summary, category) => ({
+    total: summary.total + category.total,
+    available: summary.available + category.available,
+    reserved: summary.reserved + category.reserved,
+    claimed: summary.claimed + category.claimed,
+    delivered: summary.delivered + category.delivered,
+    byCategory: [...summary.byCategory, category],
+  }), { total: 0, available: 0, reserved: 0, claimed: 0, delivered: 0, byCategory: [] });
+}
 
 function haversine(a, b) {
   const toRad = (n) => (n * Math.PI) / 180;
@@ -141,20 +164,28 @@ app.get('/api/dashboard', (_req, res) => {
   const activeRequests = db.requests.filter((r) => r.status !== 'Delivered' && r.status !== 'Cancelled').length;
   const pendingDeliveries = db.assignments.filter((a) => ['Available', 'Claimed', 'Picked Up', 'In Transit'].includes(a.status)).length;
   const completedDeliveries = db.assignments.filter((a) => a.status === 'Delivered').length;
+  const inventory = summarizeInventory(db.donations);
+  const inventoryByCentre = Object.fromEntries(db.centres.map((centre) => [
+    centre.id,
+    summarizeInventory(db.donations.filter((donation) => donation.centreId === centre.id)),
+  ]));
   res.json({
-    totalDonations: db.donations.reduce((sum, d) => sum + d.quantity, 0),
+    totalDonations: inventory.total,
+    inventoryTotals: {
+      total: inventory.total,
+      available: inventory.available,
+      reserved: inventory.reserved,
+      claimed: inventory.claimed,
+      delivered: inventory.delivered,
+    },
+    inventoryByCentre,
     totalShelters: db.shelters.length,
     totalVolunteers: db.volunteers.length,
     activeRequests,
     pendingDeliveries,
     completedDeliveries,
     criticalRequests: db.requests.filter((r) => r.urgency === 'Critical' && r.status !== 'Delivered').length,
-    inventoryByCategory: ['Blanket', 'Jacket', 'Sweater'].map((category) => ({
-      category,
-      available: db.donations.filter((d) => d.category === category).reduce((sum, d) => sum + d.available, 0),
-      reserved: db.donations.filter((d) => d.category === category).reduce((sum, d) => sum + d.reserved, 0),
-      delivered: db.donations.filter((d) => d.category === category).reduce((sum, d) => sum + d.delivered, 0),
-    })),
+    inventoryByCategory: inventory.byCategory,
   });
 });
 

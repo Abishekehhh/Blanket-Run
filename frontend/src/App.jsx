@@ -242,15 +242,15 @@ function DashboardShell({ user, data, dashboard, refresh, loading, notify, onLog
         {loading && !data ? <div className="loading">Loading workspace...</div> :
           user.role === 'admin' ? <AdminDashboard data={data} dashboard={dashboard} active={active} /> :
           user.role === 'collection' ? <CollectionDashboard user={user} data={data} dashboard={dashboard} run={run} /> :
-          user.role === 'shelter' ? <ShelterDashboard user={user} data={data} run={run} /> :
-          <VolunteerDashboard user={user} data={data} run={run} />}
+          user.role === 'shelter' ? <ShelterDashboard user={user} data={data} dashboard={dashboard} run={run} /> :
+          <VolunteerDashboard user={user} data={data} dashboard={dashboard} run={run} />}
       </section>
     </div>
   )
 }
 
 function StatCards({ items }) {
-  return <div className="stat-grid">{items.map(([label, value, Icon, tone]) => (
+  return <div className={`stat-grid ${items.length === 5 ? 'five' : ''}`}>{items.map(([label, value, Icon, tone]) => (
     <article className="stat-card" key={label}><div className={`stat-icon ${tone}`}><Icon size={20} /></div><div><span>{label}</span><strong>{value}</strong></div></article>
   ))}</div>
 }
@@ -258,11 +258,14 @@ function StatCards({ items }) {
 function CollectionDashboard({ user, data, dashboard, run }) {
   const [form, setForm] = useState({ category: 'Blanket', quantity: '', centreId: user.centreId || 'cc-1' })
   const centreId = user.centreId || 'cc-1'
+  const centre = data?.centres.find((item) => item.id === centreId)
   const donations = data?.donations.filter((d) => d.centreId === centreId) || []
-  const total = donations.reduce((sum, d) => sum + d.quantity, 0)
-  const available = donations.reduce((sum, d) => sum + d.available, 0)
-  const reserved = donations.reduce((sum, d) => sum + d.reserved, 0)
-  const delivered = donations.reduce((sum, d) => sum + d.delivered, 0)
+  const centreInventory = dashboard?.inventoryByCentre?.[centreId]
+  const total = centreInventory?.total || 0
+  const available = centreInventory?.available || 0
+  const reserved = centreInventory?.reserved || 0
+  const claimed = centreInventory?.claimed || 0
+  const delivered = centreInventory?.delivered || 0
 
   const addDonation = (event) => {
     event.preventDefault()
@@ -280,7 +283,8 @@ function CollectionDashboard({ user, data, dashboard, run }) {
       <div className="welcome-row"><div><span>Collection overview</span><h1>Good morning, Centre Team</h1></div></div>
       <StatCards items={[
         ['Total donated', total, Package, 'teal'], ['Available', available, Warehouse, 'orange'],
-        ['Reserved', reserved, ClipboardList, 'blue'], ['Delivered', delivered, CheckCircle2, 'green'],
+        ['Reserved', reserved, ClipboardList, 'blue'], ['Claimed', claimed, Truck, 'orange'],
+        ['Delivered', delivered, CheckCircle2, 'green'],
       ]} />
       <div className="dashboard-grid two">
         <section className="panel">
@@ -292,12 +296,15 @@ function CollectionDashboard({ user, data, dashboard, run }) {
           </form>
         </section>
         <section className="panel">
-          <div className="panel-title"><div><span>Distribution</span><h2>Stock movement</h2></div></div>
-          <div className="mini-bars">{dashboard?.inventoryByCategory.map((item) => (
-            <div key={item.category}><b>{item.category}</b><div className="bar-track"><span style={{ width: `${Math.max(6, item.available + item.reserved)}%` }} /></div><small>{item.available} available</small></div>
-          ))}</div>
+          <div className="panel-title"><div><span>Collection centre</span><h2>Centre details</h2></div></div>
+          <div className="detail-card"><MapPin size={20} /><div><strong>{centre?.name}</strong><small>{centre?.location}</small></div></div>
         </section>
       </div>
+      <InventorySummary
+        summary={centreInventory}
+        title="Stock movement"
+        scope={`${centre?.name || 'This centre'} · centre inventory`}
+      />
       <section className="panel table-panel">
         <div className="panel-title"><div><span>Records</span><h2>Donation inventory</h2></div></div>
         <Table headers={['Donation', 'Item', 'Quantity', 'Available', 'Reserved', 'Claimed', 'Delivered', 'Action']}>
@@ -308,7 +315,7 @@ function CollectionDashboard({ user, data, dashboard, run }) {
   )
 }
 
-function ShelterDashboard({ user, data, run }) {
+function ShelterDashboard({ user, data, dashboard, run }) {
   const shelterId = user.shelterId || 'sh-1'
   const shelter = data?.shelters.find((s) => s.id === shelterId)
   const [form, setForm] = useState({ shelterId, category: 'Blanket', quantity: '', urgency: 'Critical' })
@@ -329,6 +336,11 @@ function ShelterDashboard({ user, data, run }) {
         ['Deliveries', assignments.length, Truck, 'teal'],
         ['Confirmed', assignments.filter((a) => a.confirmed).length, CheckCircle2, 'green'],
       ]} />
+      <InventorySummary
+        summary={{ ...dashboard?.inventoryTotals, byCategory: dashboard?.inventoryByCategory }}
+        title="Network inventory"
+        scope="All collection centres"
+      />
       <div className="dashboard-grid two">
         <section className="panel">
           <div className="panel-title"><div><span>New need</span><h2>Submit a request</h2></div></div>
@@ -363,7 +375,7 @@ function ShelterDashboard({ user, data, run }) {
   )
 }
 
-function VolunteerDashboard({ user, data, run }) {
+function VolunteerDashboard({ user, data, dashboard, run }) {
   const volunteerId = user.volunteerId || 'vol-1'
   const available = data?.assignments.filter((a) => a.status === 'Available') || []
   const assigned = data?.assignments.filter((a) => a.volunteerId === volunteerId) || []
@@ -377,6 +389,11 @@ function VolunteerDashboard({ user, data, run }) {
         ['Completed', assigned.filter((a) => a.status === 'Delivered').length, CheckCircle2, 'green'],
         ['Items in transit', assigned.filter((a) => ['Claimed', 'Picked Up', 'In Transit'].includes(a.status)).reduce((s, a) => s + a.quantity, 0), Package, 'teal'],
       ]} />
+      <InventorySummary
+        summary={{ ...dashboard?.inventoryTotals, byCategory: dashboard?.inventoryByCategory }}
+        title="Network inventory"
+        scope="All collection centres"
+      />
       <section className="panel table-panel">
         <div className="panel-title"><div><span>Nearby</span><h2>Available pickup tasks</h2></div></div>
         {available.length === 0 ? <EmptyState text="No available pickups right now." /> :
@@ -408,9 +425,14 @@ function AdminDashboard({ data, dashboard, active }) {
         ['Volunteers', dashboard?.totalVolunteers || 0, Users, 'orange'], ['Active requests', dashboard?.activeRequests || 0, ClipboardList, 'green'],
         ['Pending deliveries', dashboard?.pendingDeliveries || 0, Truck, 'orange'], ['Completed', dashboard?.completedDeliveries || 0, CheckCircle2, 'green'],
       ]} />
+      <InventorySummary
+        summary={{ ...dashboard?.inventoryTotals, byCategory: dashboard?.inventoryByCategory }}
+        title="Network inventory"
+        scope="All collection centres"
+      />
       <div className="dashboard-grid two">
         <section className="panel">
-          <div className="panel-title"><div><span>Stock</span><h2>Inventory distribution</h2></div></div>
+          <div className="panel-title"><div><span>All collection centres</span><h2>Inventory distribution</h2></div></div>
           <div className="chart">
             {category.map((item) => (
               <div className="chart-row" key={item.category}>
@@ -418,12 +440,13 @@ function AdminDashboard({ data, dashboard, active }) {
                 <div className="chart-bars">
                   <div><span style={{ height: `${Math.min(100, item.available)}px` }} className="available" /><small>{item.available}</small></div>
                   <div><span style={{ height: `${Math.min(100, item.reserved)}px` }} className="reserved" /><small>{item.reserved}</small></div>
+                  <div><span style={{ height: `${Math.min(100, item.claimed)}px` }} className="claimed" /><small>{item.claimed}</small></div>
                   <div><span style={{ height: `${Math.min(100, item.delivered)}px` }} className="delivered" /><small>{item.delivered}</small></div>
                 </div>
               </div>
             ))}
           </div>
-          <div className="chart-legend"><span><i className="available" /> Available</span><span><i className="reserved" /> Reserved</span><span><i className="delivered" /> Delivered</span></div>
+          <div className="chart-legend"><span><i className="available" /> Available</span><span><i className="reserved" /> Reserved</span><span><i className="claimed" /> Claimed</span><span><i className="delivered" /> Delivered</span></div>
         </section>
         <section className="panel">
           <div className="panel-title"><div><span>Priority</span><h2>Critical requirements</h2></div></div>
@@ -444,6 +467,28 @@ function AdminDashboard({ data, dashboard, active }) {
 
 function Table({ headers, children }) {
   return <div className="table-wrap"><table><thead><tr>{headers.map((h) => <th key={h}>{h}</th>)}</tr></thead><tbody>{children}</tbody></table></div>
+}
+
+function InventorySummary({ summary, title, scope }) {
+  const categories = summary?.byCategory || []
+  const totals = summary || {}
+  return (
+    <section className="panel table-panel inventory-summary">
+      <div className="panel-title"><div><span>{scope}</span><h2>{title}</h2></div></div>
+      <Table headers={['Category', 'Donated', 'Available', 'Reserved', 'Claimed', 'Delivered']}>
+        {categories.map((item) => (
+          <tr key={item.category}>
+            <td><b>{item.category}</b></td><td>{item.total}</td><td>{item.available}</td>
+            <td>{item.reserved}</td><td>{item.claimed}</td><td>{item.delivered}</td>
+          </tr>
+        ))}
+        <tr className="inventory-total-row">
+          <td><b>Total</b></td><td>{totals.total || 0}</td><td>{totals.available || 0}</td>
+          <td>{totals.reserved || 0}</td><td>{totals.claimed || 0}</td><td>{totals.delivered || 0}</td>
+        </tr>
+      </Table>
+    </section>
+  )
 }
 
 function Status({ value }) {

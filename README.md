@@ -94,6 +94,8 @@ Matching filters donations by category and available stock, then scores candidat
 
 The request receives partial fulfilment if no centre can satisfy the full quantity. Matching moves quantity from `available` to `reserved`; claiming moves it to `claimed`; delivery moves it to `delivered`.
 
+Inventory rollups are derived from donation records: donated totals sum `quantity`; the available, reserved, claimed and delivered totals sum those fields separately. Each donation must reconcile as `quantity = available + reserved + claimed + delivered`. Collection-centre totals and category breakdowns are scoped to that centre; Shelter, Volunteer and Admin network summaries cover all centres. The API returns both scopes from the same calculation, and the dashboard labels them to avoid comparing centre stock with network-wide stock.
+
 ## Double-claim protection
 
 The local API performs the assignment-status and reserved-stock checks, updates the assignment, stock and audit record in a synchronous transaction, then atomically replaces the persisted JSON snapshot. A second volunteer receives HTTP `409 Conflict` and an already-claimed message. For DynamoDB production use, use conditional `UpdateItem` expressions or a `TransactWriteItems` operation that compares the assignment status and available quantity.
@@ -107,7 +109,7 @@ cd "F:\Blanket - Run\Blanket-Run\backend"
 npm test
 ```
 
-It verifies both volunteer demo logins and races simultaneous claim requests for the same assignment. Exactly one claim must succeed and the other must receive `409 Conflict`; it also checks stock/audit consistency and exercises delivery progression and shelter confirmation using isolated JSON data.
+It verifies both volunteer demo logins, inventory reconciliation across global and centre scopes, and inventory transitions through matching, claiming and delivery. It also races simultaneous claims for the same assignment: exactly one must succeed and the other must receive `409 Conflict`. All tests use isolated JSON data.
 
 ## AWS deployment outline
 
