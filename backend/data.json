@@ -1,0 +1,406 @@
+{
+  "centres": [
+    {
+      "id": "cc-1",
+      "name": "RS Puram Collection Hub",
+      "location": "RS Puram, Coimbatore",
+      "lat": 11.0089,
+      "lng": 76.9558,
+      "status": "Active"
+    },
+    {
+      "id": "cc-2",
+      "name": "Saibaba Colony Relief Centre",
+      "location": "Saibaba Colony, Coimbatore",
+      "lat": 11.0242,
+      "lng": 76.9481,
+      "status": "Active"
+    },
+    {
+      "id": "cc-3",
+      "name": "Peelamedu Community Depot",
+      "location": "Peelamedu, Coimbatore",
+      "lat": 11.0243,
+      "lng": 77.0006,
+      "status": "Active"
+    }
+  ],
+  "shelters": [
+    {
+      "id": "sh-1",
+      "name": "Hope Night Shelter",
+      "location": "Gandhipuram, Coimbatore",
+      "lat": 11.0168,
+      "lng": 76.9558,
+      "capacity": 120
+    },
+    {
+      "id": "sh-2",
+      "name": "Udayam Family Home",
+      "location": "Peelamedu, Coimbatore",
+      "lat": 11.0252,
+      "lng": 77.002,
+      "capacity": 80
+    },
+    {
+      "id": "sh-3",
+      "name": "Shanti Home",
+      "location": "Singanallur, Coimbatore",
+      "lat": 10.9979,
+      "lng": 77.0265,
+      "capacity": 65
+    },
+    {
+      "id": "sh-4",
+      "name": "New Dawn Shelter",
+      "location": "Podanur, Coimbatore",
+      "lat": 10.9608,
+      "lng": 76.9822,
+      "capacity": 90
+    }
+  ],
+  "volunteers": [
+    {
+      "id": "vol-1",
+      "name": "Arun Kumar",
+      "phone": "+91 98765 04321",
+      "status": "Active"
+    },
+    {
+      "id": "vol-2",
+      "name": "Divya Raj",
+      "phone": "+91 98765 04322",
+      "status": "Active"
+    },
+    {
+      "id": "vol-3",
+      "name": "Karthik S",
+      "phone": "+91 98765 04323",
+      "status": "Active"
+    },
+    {
+      "id": "vol-4",
+      "name": "Meera N",
+      "phone": "+91 98765 04324",
+      "status": "Active"
+    },
+    {
+      "id": "vol-5",
+      "name": "Rahul Das",
+      "phone": "+91 98765 04325",
+      "status": "Active"
+    },
+    {
+      "id": "vol-6",
+      "name": "Sana Imran",
+      "phone": "+91 98765 04326",
+      "status": "Active"
+    },
+    {
+      "id": "vol-7",
+      "name": "Prakash R",
+      "phone": "+91 98765 04327",
+      "status": "Active"
+    },
+    {
+      "id": "vol-8",
+      "name": "Nila B",
+      "phone": "+91 98765 04328",
+      "status": "Active"
+    },
+    {
+      "id": "vol-9",
+      "name": "Vijay M",
+      "phone": "+91 98765 04329",
+      "status": "Active"
+    },
+    {
+      "id": "vol-10",
+      "name": "Ishaan P",
+      "phone": "+91 98765 04330",
+      "status": "Active"
+    }
+  ],
+  "donations": [
+    {
+      "id": "don-001",
+      "category": "Blanket",
+      "quantity": 100,
+      "available": 100,
+      "reserved": 0,
+      "claimed": 0,
+      "delivered": 0,
+      "centreId": "cc-1",
+      "centreName": "RS Puram Collection Hub",
+      "location": "RS Puram, Coimbatore",
+      "dateReceived": "2026-12-18",
+      "status": "Available"
+    },
+    {
+      "id": "don-002",
+      "category": "Jacket",
+      "quantity": 60,
+      "available": 60,
+      "reserved": 0,
+      "claimed": 0,
+      "delivered": 0,
+      "centreId": "cc-1",
+      "centreName": "RS Puram Collection Hub",
+      "location": "RS Puram, Coimbatore",
+      "dateReceived": "2026-12-17",
+      "status": "Available"
+    },
+    {
+      "id": "don-003",
+      "category": "Sweater",
+      "quantity": 45,
+      "available": 45,
+      "reserved": 0,
+      "claimed": 0,
+      "delivered": 0,
+      "centreId": "cc-1",
+      "centreName": "RS Puram Collection Hub",
+      "location": "RS Puram, Coimbatore",
+      "dateReceived": "2026-12-16",
+      "status": "Available"
+    },
+    {
+      "id": "don-004",
+      "category": "Blanket",
+      "quantity": 75,
+      "available": 75,
+      "reserved": 0,
+      "claimed": 0,
+      "delivered": 0,
+      "centreId": "cc-2",
+      "centreName": "Saibaba Colony Relief Centre",
+      "location": "Saibaba Colony, Coimbatore",
+      "dateReceived": "2026-12-15",
+      "status": "Available"
+    },
+    {
+      "id": "don-005",
+      "category": "Jacket",
+      "quantity": 35,
+      "available": 35,
+      "reserved": 0,
+      "claimed": 0,
+      "delivered": 0,
+      "centreId": "cc-2",
+      "centreName": "Saibaba Colony Relief Centre",
+      "location": "Saibaba Colony, Coimbatore",
+      "dateReceived": "2026-12-14",
+      "status": "Available"
+    },
+    {
+      "id": "don-006",
+      "category": "Sweater",
+      "quantity": 55,
+      "available": 55,
+      "reserved": 0,
+      "claimed": 0,
+      "delivered": 0,
+      "centreId": "cc-2",
+      "centreName": "Saibaba Colony Relief Centre",
+      "location": "Saibaba Colony, Coimbatore",
+      "dateReceived": "2026-12-13",
+      "status": "Available"
+    },
+    {
+      "id": "don-007",
+      "category": "Blanket",
+      "quantity": 90,
+      "available": 90,
+      "reserved": 0,
+      "claimed": 0,
+      "delivered": 0,
+      "centreId": "cc-3",
+      "centreName": "Peelamedu Community Depot",
+      "location": "Peelamedu, Coimbatore",
+      "dateReceived": "2026-12-12",
+      "status": "Available"
+    },
+    {
+      "id": "don-008",
+      "category": "Jacket",
+      "quantity": 80,
+      "available": 80,
+      "reserved": 0,
+      "claimed": 0,
+      "delivered": 0,
+      "centreId": "cc-3",
+      "centreName": "Peelamedu Community Depot",
+      "location": "Peelamedu, Coimbatore",
+      "dateReceived": "2026-12-11",
+      "status": "Available"
+    },
+    {
+      "id": "don-009",
+      "category": "Sweater",
+      "quantity": 40,
+      "available": 40,
+      "reserved": 0,
+      "claimed": 0,
+      "delivered": 0,
+      "centreId": "cc-3",
+      "centreName": "Peelamedu Community Depot",
+      "location": "Peelamedu, Coimbatore",
+      "dateReceived": "2026-12-10",
+      "status": "Available"
+    }
+  ],
+  "requests": [
+    {
+      "id": "req-001",
+      "shelterId": "sh-1",
+      "shelterName": "Hope Night Shelter",
+      "category": "Blanket",
+      "quantity": 40,
+      "urgency": "Critical",
+      "location": "Gandhipuram, Coimbatore",
+      "requestDate": "2026-12-20",
+      "fulfilledQuantity": 0,
+      "status": "Pending",
+      "matches": []
+    },
+    {
+      "id": "req-002",
+      "shelterId": "sh-2",
+      "shelterName": "Udayam Family Home",
+      "category": "Jacket",
+      "quantity": 30,
+      "urgency": "High",
+      "location": "Peelamedu, Coimbatore",
+      "requestDate": "2026-12-19",
+      "fulfilledQuantity": 0,
+      "status": "Pending",
+      "matches": []
+    },
+    {
+      "id": "req-003",
+      "shelterId": "sh-3",
+      "shelterName": "Shanti Home",
+      "category": "Sweater",
+      "quantity": 25,
+      "urgency": "Critical",
+      "location": "Singanallur, Coimbatore",
+      "requestDate": "2026-12-18",
+      "fulfilledQuantity": 0,
+      "status": "Pending",
+      "matches": []
+    },
+    {
+      "id": "req-004",
+      "shelterId": "sh-4",
+      "shelterName": "New Dawn Shelter",
+      "category": "Blanket",
+      "quantity": 55,
+      "urgency": "Normal",
+      "location": "Podanur, Coimbatore",
+      "requestDate": "2026-12-17",
+      "fulfilledQuantity": 0,
+      "status": "Pending",
+      "matches": []
+    }
+  ],
+  "assignments": [],
+  "transactions": [
+    {
+      "id": "txn-1ea60627",
+      "donationId": "don-001",
+      "type": "DONATED",
+      "quantity": 100,
+      "from": "RS Puram Collection Hub",
+      "timestamp": "2026-12-18"
+    },
+    {
+      "id": "txn-0f6b6fce",
+      "donationId": "don-002",
+      "type": "DONATED",
+      "quantity": 60,
+      "from": "RS Puram Collection Hub",
+      "timestamp": "2026-12-17"
+    },
+    {
+      "id": "txn-e6f8353e",
+      "donationId": "don-003",
+      "type": "DONATED",
+      "quantity": 45,
+      "from": "RS Puram Collection Hub",
+      "timestamp": "2026-12-16"
+    },
+    {
+      "id": "txn-32b2061c",
+      "donationId": "don-004",
+      "type": "DONATED",
+      "quantity": 75,
+      "from": "Saibaba Colony Relief Centre",
+      "timestamp": "2026-12-15"
+    },
+    {
+      "id": "txn-ef09f965",
+      "donationId": "don-005",
+      "type": "DONATED",
+      "quantity": 35,
+      "from": "Saibaba Colony Relief Centre",
+      "timestamp": "2026-12-14"
+    },
+    {
+      "id": "txn-5b871db6",
+      "donationId": "don-006",
+      "type": "DONATED",
+      "quantity": 55,
+      "from": "Saibaba Colony Relief Centre",
+      "timestamp": "2026-12-13"
+    },
+    {
+      "id": "txn-54c8172c",
+      "donationId": "don-007",
+      "type": "DONATED",
+      "quantity": 90,
+      "from": "Peelamedu Community Depot",
+      "timestamp": "2026-12-12"
+    },
+    {
+      "id": "txn-6eefa9b9",
+      "donationId": "don-008",
+      "type": "DONATED",
+      "quantity": 80,
+      "from": "Peelamedu Community Depot",
+      "timestamp": "2026-12-11"
+    },
+    {
+      "id": "txn-0a5c2bc5",
+      "donationId": "don-009",
+      "type": "DONATED",
+      "quantity": 40,
+      "from": "Peelamedu Community Depot",
+      "timestamp": "2026-12-10"
+    }
+  ],
+  "users": [
+    {
+      "id": "u-admin",
+      "name": "Platform Admin",
+      "role": "admin"
+    },
+    {
+      "id": "u-cc",
+      "name": "RS Puram Centre",
+      "role": "collection",
+      "centreId": "cc-1"
+    },
+    {
+      "id": "u-sh",
+      "name": "Hope Night Shelter",
+      "role": "shelter",
+      "shelterId": "sh-1"
+    },
+    {
+      "id": "u-vol",
+      "name": "Arun Kumar",
+      "role": "volunteer",
+      "volunteerId": "vol-1"
+    }
+  ]
+}
