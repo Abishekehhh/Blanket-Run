@@ -48,9 +48,9 @@ function App() {
     window.setTimeout(() => setToast(null), 3200)
   }
 
-  const login = async (role) => {
+  const login = async (role, userId) => {
     try {
-      const result = await api('/auth/login', { method: 'POST', body: JSON.stringify({ role }) })
+      const result = await api('/auth/login', { method: 'POST', body: JSON.stringify({ role, userId }) })
       setUser(result.user)
       setPage('dashboard')
       setLoginOpen(false)
@@ -173,10 +173,11 @@ function Landing({ dashboard, onLogin }) {
 
 function LoginModal({ onClose, onLogin }) {
   const roles = [
-    ['collection', Warehouse, 'Collection centre', 'Manage donations and inventory'],
-    ['shelter', Home, 'Shelter', 'Create requests and confirm delivery'],
-    ['volunteer', Truck, 'Volunteer', 'Claim and complete pickup tasks'],
-    ['admin', ShieldCheck, 'Admin', 'Monitor operations and distribution'],
+    ['collection', 'collection', null, Warehouse, 'Collection centre', 'Manage donations and inventory'],
+    ['shelter', 'shelter', null, Home, 'Shelter', 'Create requests and confirm delivery'],
+    ['volunteer-arun', 'volunteer', 'u-vol', Truck, 'Arun Kumar', 'Volunteer demo account'],
+    ['volunteer-priya', 'volunteer', 'u-vol-priya', Truck, 'Priya Sharma', 'Volunteer demo account'],
+    ['admin', 'admin', null, ShieldCheck, 'Admin', 'Monitor operations and distribution'],
   ]
   return (
     <div className="modal-backdrop" onMouseDown={onClose}>
@@ -186,8 +187,8 @@ function LoginModal({ onClose, onLogin }) {
         <h2>Welcome to Blanket Run</h2>
         <p>Choose a demo role to enter the workspace.</p>
         <div className="role-grid">
-          {roles.map(([role, Icon, title, text]) => (
-            <button key={role} onClick={() => onLogin(role)}>
+          {roles.map(([key, role, userId, Icon, title, text]) => (
+            <button key={key} onClick={() => onLogin(role, userId)}>
               <Icon size={22} /><span><strong>{title}</strong><small>{text}</small></span><ChevronRight size={16} />
             </button>
           ))}

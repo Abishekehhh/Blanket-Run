@@ -57,7 +57,7 @@ cd "F:\Blanket - Run\Blanket-Run\frontend"
 npm run dev
 ```
 
-Open the Vite URL shown in the terminal. Choose a demo role from **Sign in**.
+Open the Vite URL shown in the terminal. Choose a demo role from **Sign in**. The volunteer demo offers Arun Kumar and Priya Sharma; both use the same local API, inventory and assignments.
 
 API health: `http://localhost:4000/api/health`
 
@@ -96,7 +96,7 @@ The request receives partial fulfilment if no centre can satisfy the full quanti
 
 ## Double-claim protection
 
-The local API checks assignment status and stock immediately inside the claim request before changing state. A second volunteer receives HTTP `409 Conflict` and an already-claimed message. For DynamoDB production use, replace this section with conditional `UpdateItem` expressions or a `TransactWriteItems` operation that compares the assignment status and available quantity.
+The local API performs the assignment-status and reserved-stock checks, updates the assignment, stock and audit record in a synchronous transaction, then atomically replaces the persisted JSON snapshot. A second volunteer receives HTTP `409 Conflict` and an already-claimed message. For DynamoDB production use, use conditional `UpdateItem` expressions or a `TransactWriteItems` operation that compares the assignment status and available quantity.
 
 ## Tests
 
@@ -107,7 +107,7 @@ cd "F:\Blanket - Run\Blanket-Run\backend"
 npm test
 ```
 
-It exercises matching, first-claim success, second-claim conflict, delivery status progression and shelter confirmation using isolated JSON data.
+It verifies both volunteer demo logins and races simultaneous claim requests for the same assignment. Exactly one claim must succeed and the other must receive `409 Conflict`; it also checks stock/audit consistency and exercises delivery progression and shelter confirmation using isolated JSON data.
 
 ## AWS deployment outline
 

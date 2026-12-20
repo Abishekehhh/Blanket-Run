@@ -39,9 +39,9 @@ function seedData() {
     { id: 'sh-3', name: 'Shanti Home', location: 'Singanallur, Coimbatore', lat: 10.9979, lng: 77.0265, capacity: 65 },
     { id: 'sh-4', name: 'New Dawn Shelter', location: 'Podanur, Coimbatore', lat: 10.9608, lng: 76.9822, capacity: 90 },
   ];
-  const volunteers = Array.from({ length: 10 }, (_, i) => ({
+  const volunteers = Array.from({ length: 11 }, (_, i) => ({
     id: `vol-${i + 1}`,
-    name: ['Arun Kumar', 'Divya Raj', 'Karthik S', 'Meera N', 'Rahul Das', 'Sana Imran', 'Prakash R', 'Nila B', 'Vijay M', 'Ishaan P'][i],
+    name: ['Arun Kumar', 'Divya Raj', 'Karthik S', 'Meera N', 'Rahul Das', 'Sana Imran', 'Prakash R', 'Nila B', 'Vijay M', 'Ishaan P', 'Priya Sharma'][i],
     phone: `+91 98765 ${String(4321 + i).padStart(5, '0')}`,
     status: 'Active',
   }));
@@ -73,6 +73,7 @@ function seedData() {
       { id: 'u-cc', name: 'RS Puram Centre', role: 'collection', centreId: 'cc-1' },
       { id: 'u-sh', name: 'Hope Night Shelter', role: 'shelter', shelterId: 'sh-1' },
       { id: 'u-vol', name: 'Arun Kumar', role: 'volunteer', volunteerId: 'vol-1' },
+      { id: 'u-vol-priya', name: 'Priya Sharma', role: 'volunteer', volunteerId: 'vol-11' },
     ],
   };
 }
@@ -85,9 +86,36 @@ if (fs.existsSync(DATA_FILE)) {
   fs.writeFileSync(DATA_FILE, JSON.stringify(db, null, 2));
 }
 
-function save() {
-  fs.writeFileSync(DATA_FILE, JSON.stringify(db, null, 2));
+function save(state = db) {
+  const temporaryFile = `${DATA_FILE}.${process.pid}.tmp`;
+  fs.writeFileSync(temporaryFile, JSON.stringify(state, null, 2));
+  fs.renameSync(temporaryFile, DATA_FILE);
 }
+
+function ensureDemoVolunteer() {
+  let changed = false;
+  if (!db.volunteers.some((volunteer) => volunteer.id === 'vol-11')) {
+    db.volunteers.push({
+      id: 'vol-11',
+      name: 'Priya Sharma',
+      phone: '+91 98765 04331',
+      status: 'Active',
+    });
+    changed = true;
+  }
+  if (!db.users.some((user) => user.id === 'u-vol-priya')) {
+    db.users.push({
+      id: 'u-vol-priya',
+      name: 'Priya Sharma',
+      role: 'volunteer',
+      volunteerId: 'vol-11',
+    });
+    changed = true;
+  }
+  if (changed) save();
+}
+
+ensureDemoVolunteer();
 
 function activity(donationId, type, quantity, assignmentId, details = {}) {
   db.transactions.unshift({
@@ -100,9 +128,11 @@ app.get('/api/health', (_req, res) => res.json({ ok: true, mode: 'local', timest
 
 app.post('/api/auth/login', (req, res) => {
   const role = String(req.body.role || '').toLowerCase();
-  const user = db.users.find((u) => u.role === role);
+  const user = role === 'volunteer' && req.body.userId
+    ? db.users.find((u) => u.role === role && u.id === req.body.userId)
+    : db.users.find((u) => u.role === role);
   if (!user) return res.status(400).json({ error: 'Choose a valid role.' });
-  res.json({ token: `local-${role}`, user });
+  res.json({ token: `local-${role}-${user.id}`, user });
 });
 
 app.get('/api/state', (_req, res) => res.json(clone(db)));
@@ -258,14 +288,15 @@ app.post('/api/requests/:id/match', (req, res) => {
 });
 
 app.post('/api/assignments/:id/claim', (req, res) => {
-  const assignment = db.assignments.find((a) => a.id === req.params.id);
+  const state = clone(db);
+  const assignment = state.assignments.find((a) => a.id === req.params.id);
   if (!assignment) return res.status(404).json({ error: 'Assignment not found.' });
   if (assignment.status !== 'Available') {
     return res.status(409).json({ error: 'This pickup has already been claimed by another volunteer.' });
   }
-  const volunteer = db.volunteers.find((v) => v.id === (req.body.volunteerId || 'vol-1'));
+  const volunteer = state.volunteers.find((v) => v.id === (req.body.volunteerId || 'vol-1'));
   if (!volunteer) return res.status(400).json({ error: 'Volunteer is required.' });
-  const donation = db.donations.find((d) => d.id === assignment.donationId);
+  const donation = state.donations.find((d) => d.id === assignment.donationId);
   if (!donation || donation.reserved < assignment.quantity) return res.status(409).json({ error: 'Stock is no longer available.' });
 
   donation.reserved -= assignment.quantity;
@@ -275,8 +306,15 @@ app.post('/api/assignments/:id/claim', (req, res) => {
   assignment.volunteerName = volunteer.name;
   assignment.claimedAt = now();
   assignment.history.push({ status: 'Claimed', timestamp: now() });
-  activity(donation.id, 'CLAIMED', assignment.quantity, assignment.id, { volunteerId: volunteer.id });
-  save();
+  state.transactions.unshift({
+    id: uid('txn'), donationId: donation.id, assignmentId: assignment.id,
+    type: 'CLAIMED', quantity: assignment.quantity, timestamp: now(),
+    volunteerId: volunteer.id,
+  });
+
+  // This conditional transaction is synchronous; persist the whole snapshot before committing it in memory.
+  save(state);
+  db = state;
   res.json(assignment);
 });
 
@@ -331,4 +369,6 @@ app.use((err, _req, res, _next) => {
   res.status(500).json({ error: 'Unexpected server error.' });
 });
 
-app.listen(PORT, () => console.log(`Blanket Run API listening on http://localhost:${PORT}`));
+const server = app.listen(PORT, () => console.log(`Blanket Run API listening on http://localhost:${PORT}`));
+
+module.exports = server;

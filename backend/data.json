@@ -119,9 +119,29 @@
       "name": "Ishaan P",
       "phone": "+91 98765 04330",
       "status": "Active"
+    },
+    {
+      "id": "vol-11",
+      "name": "Priya Sharma",
+      "phone": "+91 98765 04331",
+      "status": "Active"
     }
   ],
   "donations": [
+    {
+      "id": "don-62b0dfc5",
+      "category": "Blanket",
+      "quantity": 50,
+      "available": 10,
+      "reserved": 0,
+      "claimed": 40,
+      "delivered": 0,
+      "centreId": "cc-1",
+      "centreName": "RS Puram Collection Hub",
+      "location": "RS Puram, Coimbatore",
+      "dateReceived": "2026-12-20",
+      "status": "Available"
+    },
     {
       "id": "don-001",
       "category": "Blanket",
@@ -251,6 +271,32 @@
   ],
   "requests": [
     {
+      "id": "req-84e2cb0a",
+      "shelterId": "sh-1",
+      "shelterName": "Hope Night Shelter",
+      "category": "Blanket",
+      "quantity": 40,
+      "urgency": "High",
+      "location": "Gandhipuram, Coimbatore",
+      "requestDate": "2026-12-20",
+      "fulfilledQuantity": 40,
+      "status": "Matched",
+      "matches": [
+        {
+          "donationId": "don-62b0dfc5",
+          "centreName": "RS Puram Collection Hub",
+          "quantity": 40,
+          "distanceKm": 0.9,
+          "score": 89,
+          "breakdown": {
+            "availability": 30,
+            "urgency": 20,
+            "proximity": 40
+          }
+        }
+      ]
+    },
+    {
       "id": "req-001",
       "shelterId": "sh-1",
       "shelterName": "Hope Night Shelter",
@@ -303,8 +349,65 @@
       "matches": []
     }
   ],
-  "assignments": [],
+  "assignments": [
+    {
+      "id": "asg-a1656aff",
+      "requestId": "req-84e2cb0a",
+      "shelterId": "sh-1",
+      "shelterName": "Hope Night Shelter",
+      "shelterLocation": "Gandhipuram, Coimbatore",
+      "donationId": "don-62b0dfc5",
+      "centreId": "cc-1",
+      "centreName": "RS Puram Collection Hub",
+      "centreLocation": "RS Puram, Coimbatore",
+      "category": "Blanket",
+      "quantity": 40,
+      "status": "Claimed",
+      "volunteerId": "vol-1",
+      "volunteerName": "Arun Kumar",
+      "confirmed": false,
+      "createdAt": "2026-12-20T16:37:18.414Z",
+      "history": [
+        {
+          "status": "Available",
+          "timestamp": "2026-12-20T16:37:18.414Z"
+        },
+        {
+          "status": "Claimed",
+          "timestamp": "2026-12-20T16:38:55.802Z"
+        }
+      ],
+      "claimedAt": "2026-12-20T16:38:55.802Z"
+    }
+  ],
   "transactions": [
+    {
+      "id": "txn-4662c67b",
+      "donationId": "don-62b0dfc5",
+      "assignmentId": "asg-a1656aff",
+      "type": "CLAIMED",
+      "quantity": 40,
+      "timestamp": "2026-12-20T16:38:55.802Z",
+      "volunteerId": "vol-1"
+    },
+    {
+      "id": "txn-09c66544",
+      "donationId": "don-62b0dfc5",
+      "assignmentId": "asg-a1656aff",
+      "type": "RESERVED",
+      "quantity": 40,
+      "timestamp": "2026-12-20T16:37:18.414Z",
+      "requestId": "req-84e2cb0a"
+    },
+    {
+      "id": "txn-e22a7c86",
+      "donationId": "don-62b0dfc5",
+      "assignmentId": null,
+      "type": "DONATED",
+      "quantity": 50,
+      "timestamp": "2026-12-20T16:34:01.067Z",
+      "to": "RS Puram Collection Hub"
+    },
     {
       "id": "txn-1ea60627",
       "donationId": "don-001",
@@ -401,6 +504,12 @@
       "name": "Arun Kumar",
       "role": "volunteer",
       "volunteerId": "vol-1"
+    },
+    {
+      "id": "u-vol-priya",
+      "name": "Priya Sharma",
+      "role": "volunteer",
+      "volunteerId": "vol-11"
     }
   ]
 }
