@@ -84,6 +84,14 @@ Copy `.env.example` and use a project-specific environment configuration where n
 6. Sign in as Shelter and confirm receipt.
 7. Review changed inventory and audit activity in the Admin dashboard.
 
+## Delivery statuses
+
+- **Available:** Matched pickup awaiting a volunteer.
+- **Claimed:** A volunteer accepted the task; items have not yet been collected.
+- **Picked Up:** The volunteer collected the items from the centre.
+- **In Transit:** The volunteer is transporting the items to the shelter.
+- **Delivered:** The volunteer marked the handoff complete; shelter receipt confirmation is tracked separately.
+
 ## Matching and inventory
 
 Matching filters donations by category and available stock, then scores candidates using:
@@ -110,6 +118,13 @@ npm test
 ```
 
 It verifies both volunteer demo logins, inventory reconciliation across global and centre scopes, and inventory transitions through matching, claiming and delivery. It also races simultaneous claims for the same assignment: exactly one must succeed and the other must receive `409 Conflict`. All tests use isolated JSON data.
+
+Run the frontend dashboard metric tests:
+
+```powershell
+cd "F:\Blanket - Run\Blanket-Run\frontend"
+npm test
+```
 
 ## AWS deployment outline
 

@@ -5,6 +5,7 @@ import {
   LayoutDashboard, LogOut, MapPin, Menu, Package, Plus, Send,
   ShieldCheck, Truck, Users, Warehouse, X,
 } from 'lucide-react'
+import { getVolunteerMetrics } from './dashboardMetrics.js'
 import './App.css'
 
 const API = import.meta.env.VITE_API_URL || 'http://localhost:4000/api'
@@ -379,15 +380,16 @@ function VolunteerDashboard({ user, data, dashboard, run }) {
   const volunteerId = user.volunteerId || 'vol-1'
   const available = data?.assignments.filter((a) => a.status === 'Available') || []
   const assigned = data?.assignments.filter((a) => a.volunteerId === volunteerId) || []
+  const metrics = getVolunteerMetrics(data?.assignments || [], volunteerId)
   const nextStatus = { Claimed: 'Picked Up', 'Picked Up': 'In Transit', 'In Transit': 'Delivered' }
 
   return (
     <main className="dashboard-main">
       <div className="welcome-row"><div><span>Volunteer overview</span><h1>Ready to deliver, {user.name.split(' ')[0]}?</h1></div></div>
       <StatCards items={[
-        ['Available tasks', available.length, Truck, 'orange'], ['My assignments', assigned.length, ClipboardList, 'blue'],
-        ['Completed', assigned.filter((a) => a.status === 'Delivered').length, CheckCircle2, 'green'],
-        ['Items in transit', assigned.filter((a) => ['Claimed', 'Picked Up', 'In Transit'].includes(a.status)).reduce((s, a) => s + a.quantity, 0), Package, 'teal'],
+        ['Available tasks', available.length, Truck, 'orange'], ['My assignments', metrics.myAssignments, ClipboardList, 'blue'],
+        ['Completed', metrics.completed, CheckCircle2, 'green'],
+        ['Items in transit', metrics.itemsInTransit, Package, 'teal'],
       ]} />
       <InventorySummary
         summary={{ ...dashboard?.inventoryTotals, byCategory: dashboard?.inventoryByCategory }}
