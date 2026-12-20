@@ -4,7 +4,7 @@ Blanket Run is a local-first winter donation and delivery management prototype. 
 
 ## Architecture
 
-- **Frontend:** React, Vite, React Router, Lucide icons
+- **Frontend:** React, Vite, state-based role navigation, Lucide icons
 - **Local backend:** Express REST API
 - **Local persistence:** JSON file (`backend/data.json`)
 - **AWS-ready design:** API base URL and server configuration are environment-driven
@@ -125,6 +125,8 @@ Run the frontend dashboard metric tests:
 cd "F:\Blanket - Run\Blanket-Run\frontend"
 npm test
 ```
+
+Frontend tests also cover role-specific sidebar destinations, centre-scoped pending pickups, and the legacy urgency fallback. Shelter request responses distinguish matched/reserved quantity from delivered and shelter-confirmed quantity; volunteer notification panels display only recorded transaction activity.
 
 ## AWS deployment outline
 

@@ -1,14 +1,30 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   AlertCircle, ArrowRight, BarChart3, Bell, CheckCircle2, ChevronRight,
-  CircleUserRound, ClipboardList, HandHeart, HeartHandshake, Home,
+  ClipboardList, HeartHandshake, Home,
   LayoutDashboard, LogOut, MapPin, Menu, Package, Plus, Send,
   ShieldCheck, Truck, Users, Warehouse, X,
 } from 'lucide-react'
 import { getVolunteerMetrics } from './dashboardMetrics.js'
+import { getActivityDescription, getAssignmentUrgency, getPendingPickups } from './dashboardData.js'
+import { dashboardNavigation, getDashboardPage } from './dashboardNavigation.js'
 import './App.css'
 
 const API = import.meta.env.VITE_API_URL || 'http://localhost:4000/api'
+const dashboardPageLabels = {
+  overview: 'Overview',
+  donations: 'Donations',
+  requests: 'Requests',
+  deliveries: 'Deliveries',
+  'available-tasks': 'Available tasks',
+  'my-assignments': 'My assignments',
+  inventory: 'Inventory',
+  operations: 'Operations',
+}
+
+function activePageLabel(page) {
+  return dashboardPageLabels[page] || dashboardPageLabels.overview
+}
 
 async function api(path, options = {}) {
   const response = await fetch(`${API}${path}`, {
@@ -27,10 +43,14 @@ function App() {
   const [dashboard, setDashboard] = useState(null)
   const [loginOpen, setLoginOpen] = useState(false)
   const [toast, setToast] = useState(null)
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(true)
+
+  const notify = (message, type = 'success') => {
+    setToast({ message, type })
+    window.setTimeout(() => setToast(null), 3200)
+  }
 
   const refresh = async () => {
-    setLoading(true)
     try {
       const [state, stats] = await Promise.all([api('/state'), api('/dashboard')])
       setData(state)
@@ -43,11 +63,6 @@ function App() {
   }
 
   useEffect(() => { refresh() }, [])
-
-  const notify = (message, type = 'success') => {
-    setToast({ message, type })
-    window.setTimeout(() => setToast(null), 3200)
-  }
 
   const login = async (role, userId) => {
     try {
@@ -201,14 +216,11 @@ function LoginModal({ onClose, onLogin }) {
 
 function DashboardShell({ user, data, dashboard, refresh, loading, notify, onLogout }) {
   const [menuOpen, setMenuOpen] = useState(false)
+  const [notificationsOpen, setNotificationsOpen] = useState(false)
   const roleLabels = { collection: 'Collection Centre', shelter: 'Shelter', volunteer: 'Volunteer', admin: 'Administrator' }
-  const navItems = {
-    collection: [['Overview', LayoutDashboard], ['Donations', Package], ['Requests', ClipboardList]],
-    shelter: [['Overview', LayoutDashboard], ['Requests', ClipboardList], ['Deliveries', Truck]],
-    volunteer: [['Overview', LayoutDashboard], ['Available tasks', Truck], ['My assignments', Send]],
-    admin: [['Overview', LayoutDashboard], ['Inventory', Package], ['Operations', BarChart3]],
-  }
+  const navItems = dashboardNavigation[user.role] || dashboardNavigation.admin
   const [active, setActive] = useState('Overview')
+  const activePage = getDashboardPage(user.role, active)
 
   const run = async (promise, message) => {
     try { await promise; await refresh(); notify(message) }
@@ -217,36 +229,94 @@ function DashboardShell({ user, data, dashboard, refresh, loading, notify, onLog
 
   return (
     <div className="app-shell">
-      <aside className={menuOpen ? 'sidebar open' : 'sidebar'}>
+      <aside id="app-sidebar" className={menuOpen ? 'sidebar open' : 'sidebar'}>
         <button className="brand dashboard-brand" onClick={() => setActive('Overview')}>
           <span className="brand-mark"><HeartHandshake size={21} /></span>
           <span>Blanket <b>Run</b></span>
         </button>
         <div className="role-label">{roleLabels[user.role]}</div>
         <nav>
-          {(navItems[user.role] || navItems.admin).map(([label, Icon]) => (
-            <button key={label} className={active === label ? 'active' : ''} onClick={() => { setActive(label); setMenuOpen(false) }}>
-              <Icon size={18} /> {label}
-            </button>
-          ))}
+          {navItems.map(({ label, page }) => {
+            const Icon = {
+              Overview: LayoutDashboard,
+              Donations: Package,
+              Requests: ClipboardList,
+              Deliveries: Truck,
+              'Available tasks': Truck,
+              'My assignments': Send,
+              Inventory: Package,
+              Operations: BarChart3,
+            }[label]
+            return (
+              <button
+                key={page}
+                className={active === label ? 'active' : ''}
+                aria-current={active === label ? 'page' : undefined}
+                onClick={() => { setActive(label); setMenuOpen(false) }}
+              >
+                <Icon size={18} /> {label}
+              </button>
+            )
+          })}
         </nav>
         <button className="logout" onClick={onLogout}><LogOut size={17} /> Sign out</button>
       </aside>
 
       <section className="workspace">
         <header className="topbar">
-          <button className="menu-btn" onClick={() => setMenuOpen(!menuOpen)}><Menu size={20} /></button>
+          <button
+            className="menu-btn"
+            aria-label="Toggle navigation"
+            aria-expanded={menuOpen}
+            aria-controls="app-sidebar"
+            onClick={() => setMenuOpen(!menuOpen)}
+          ><Menu size={20} /></button>
           <div className="page-title"><span>{roleLabels[user.role]} workspace</span><strong>{active}</strong></div>
-          <div className="top-actions"><button className="icon-btn"><Bell size={18} /><i /></button><div className="profile"><span>{user.name.charAt(0)}</span><div><strong>{user.name}</strong><small>{roleLabels[user.role]}</small></div></div></div>
+          <div className="top-actions">
+            <button
+              className="icon-btn"
+              aria-label="Recent activity notifications"
+              aria-expanded={notificationsOpen}
+              aria-controls="notification-panel"
+              onClick={() => setNotificationsOpen(!notificationsOpen)}
+            ><Bell size={18} /></button>
+            <div className="profile"><span>{user.name.charAt(0)}</span><div><strong>{user.name}</strong><small>{roleLabels[user.role]}</small></div></div>
+          </div>
+          {notificationsOpen && <NotificationsPanel data={data} onClose={() => setNotificationsOpen(false)} />}
         </header>
 
         {loading && !data ? <div className="loading">Loading workspace...</div> :
-          user.role === 'admin' ? <AdminDashboard data={data} dashboard={dashboard} active={active} /> :
-          user.role === 'collection' ? <CollectionDashboard user={user} data={data} dashboard={dashboard} run={run} /> :
-          user.role === 'shelter' ? <ShelterDashboard user={user} data={data} dashboard={dashboard} run={run} /> :
-          <VolunteerDashboard user={user} data={data} dashboard={dashboard} run={run} />}
+          user.role === 'admin' ? <AdminDashboard data={data} dashboard={dashboard} page={activePage} /> :
+          user.role === 'collection' ? <CollectionDashboard user={user} data={data} dashboard={dashboard} run={run} page={activePage} /> :
+          user.role === 'shelter' ? <ShelterDashboard user={user} data={data} dashboard={dashboard} run={run} page={activePage} /> :
+          <VolunteerDashboard user={user} data={data} dashboard={dashboard} run={run} page={activePage} />}
       </section>
     </div>
+  )
+}
+
+function NotificationsPanel({ data, onClose }) {
+  const transactions = data?.transactions?.slice(0, 8) || []
+
+  return (
+    <aside id="notification-panel" className="notification-panel" aria-label="Recent activity">
+      <div className="notification-heading">
+        <div><span>Activity feed</span><h2>Recent updates</h2></div>
+        <button className="notification-close" aria-label="Close activity panel" onClick={onClose}><X size={16} /></button>
+      </div>
+      {transactions.length === 0 ? <EmptyState text="No activity recorded yet." /> : (
+        <ul>
+          {transactions.map((transaction) => (
+            <li key={transaction.id}>
+              <strong>{getActivityDescription(transaction, data)}</strong>
+              <time dateTime={transaction.timestamp}>
+                {new Date(transaction.timestamp).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}
+              </time>
+            </li>
+          ))}
+        </ul>
+      )}
+    </aside>
   )
 }
 
@@ -256,11 +326,13 @@ function StatCards({ items }) {
   ))}</div>
 }
 
-function CollectionDashboard({ user, data, dashboard, run }) {
+function CollectionDashboard({ user, data, dashboard, run, page }) {
   const [form, setForm] = useState({ category: 'Blanket', quantity: '', centreId: user.centreId || 'cc-1' })
   const centreId = user.centreId || 'cc-1'
   const centre = data?.centres.find((item) => item.id === centreId)
   const donations = data?.donations.filter((d) => d.centreId === centreId) || []
+  const assignments = data?.assignments || []
+  const openRequests = data?.requests.filter((r) => !['Delivered', 'Cancelled'].includes(r.status)) || []
   const centreInventory = dashboard?.inventoryByCentre?.[centreId]
   const total = centreInventory?.total || 0
   const available = centreInventory?.available || 0
@@ -281,13 +353,25 @@ function CollectionDashboard({ user, data, dashboard, run }) {
 
   return (
     <main className="dashboard-main">
-      <div className="welcome-row"><div><span>Collection overview</span><h1>Good morning, Centre Team</h1></div></div>
-      <StatCards items={[
-        ['Total donated', total, Package, 'teal'], ['Available', available, Warehouse, 'orange'],
-        ['Reserved', reserved, ClipboardList, 'blue'], ['Claimed', claimed, Truck, 'orange'],
-        ['Delivered', delivered, CheckCircle2, 'green'],
-      ]} />
-      <div className="dashboard-grid two">
+      <div className="welcome-row"><div><span>Collection centre · {activePageLabel(page)}</span><h1>{page === 'overview' ? 'Good morning, Centre Team' : activePageLabel(page)}</h1></div></div>
+      {page === 'overview' && <>
+        <StatCards items={[
+          ['Total donated', total, Package, 'teal'], ['Available', available, Warehouse, 'orange'],
+          ['Reserved', reserved, ClipboardList, 'blue'], ['Claimed', claimed, Truck, 'orange'],
+          ['Delivered', delivered, CheckCircle2, 'green'],
+        ]} />
+        <InventorySummary
+          summary={centreInventory}
+          title="Stock movement"
+          scope={`${centre?.name || 'This centre'} · centre inventory`}
+        />
+        <PickupOverview assignments={assignments} centreId={centreId} />
+        <section className="panel">
+          <div className="panel-title"><div><span>Collection centre</span><h2>Centre details</h2></div></div>
+          <div className="detail-card"><MapPin size={20} /><div><strong>{centre?.name}</strong><small>{centre?.location}</small></div></div>
+        </section>
+      </>}
+      {page === 'donations' && <>
         <section className="panel">
           <div className="panel-title"><div><span>Inventory</span><h2>Add a donation</h2></div></div>
           <form className="inline-form" onSubmit={addDonation}>
@@ -296,27 +380,45 @@ function CollectionDashboard({ user, data, dashboard, run }) {
             <button className="primary-btn" type="submit"><Plus size={16} /> Add donation</button>
           </form>
         </section>
-        <section className="panel">
-          <div className="panel-title"><div><span>Collection centre</span><h2>Centre details</h2></div></div>
-          <div className="detail-card"><MapPin size={20} /><div><strong>{centre?.name}</strong><small>{centre?.location}</small></div></div>
+        <section className="panel table-panel">
+          <div className="panel-title"><div><span>Records</span><h2>Donation inventory</h2></div></div>
+          {donations.length === 0 ? <EmptyState text="No donations recorded at this centre." /> :
+            <Table headers={['Donation', 'Item', 'Quantity', 'Available', 'Reserved', 'Claimed', 'Delivered', 'Action']}>
+              {donations.map((d) => <tr key={d.id}><td><b>{d.id}</b></td><td>{d.category}</td><td>{d.quantity}</td><td>{d.available}</td><td>{d.reserved}</td><td>{d.claimed}</td><td>{d.delivered}</td><td><button className="small-btn" onClick={() => editQuantity(d)}>Edit</button></td></tr>)}
+            </Table>}
         </section>
-      </div>
-      <InventorySummary
-        summary={centreInventory}
-        title="Stock movement"
-        scope={`${centre?.name || 'This centre'} · centre inventory`}
-      />
-      <section className="panel table-panel">
-        <div className="panel-title"><div><span>Records</span><h2>Donation inventory</h2></div></div>
-        <Table headers={['Donation', 'Item', 'Quantity', 'Available', 'Reserved', 'Claimed', 'Delivered', 'Action']}>
-          {donations.map((d) => <tr key={d.id}><td><b>{d.id}</b></td><td>{d.category}</td><td>{d.quantity}</td><td>{d.available}</td><td>{d.reserved}</td><td>{d.claimed}</td><td>{d.delivered}</td><td><button className="small-btn" onClick={() => editQuantity(d)}>Edit</button></td></tr>)}
-        </Table>
-      </section>
+      </>}
+      {page === 'requests' && <>
+        <PickupOverview assignments={assignments} centreId={centreId} />
+        <section className="panel table-panel">
+          <div className="panel-title"><div><span>Network demand</span><h2>Open shelter requests</h2></div></div>
+          {openRequests.length === 0 ? <EmptyState text="There are no open shelter requests." /> :
+            <Table headers={['Request', 'Shelter', 'Item', 'Quantity', 'Matched', 'Urgency', 'Status']}>
+              {openRequests.map((request) => <tr key={request.id}><td><b>{request.id}</b></td><td>{request.shelterName}</td><td>{request.category}</td><td>{request.quantity}</td><td>{request.matchedQuantity ?? request.fulfilledQuantity ?? 0}</td><td><Urgency value={request.urgency || 'Not recorded'} /></td><td><Status value={request.status} /></td></tr>)}
+            </Table>}
+        </section>
+      </>}
     </main>
   )
 }
 
-function ShelterDashboard({ user, data, dashboard, run }) {
+function PickupOverview({ assignments, centreId }) {
+  const pending = getPendingPickups(assignments, centreId)
+  return (
+    <section className="panel table-panel">
+      <div className="panel-title"><div><span>Collection centre</span><h2>Pending pickups</h2></div></div>
+      {pending.length === 0 ? <EmptyState text="No pending pickups at this centre." /> :
+        <Table headers={['Assignment', 'Shelter', 'Item', 'Quantity', 'Volunteer', 'Status']}>
+          {pending.map((assignment) => <tr key={assignment.id}>
+            <td><b>{assignment.id}</b></td><td>{assignment.shelterName}</td><td>{assignment.category}</td>
+            <td>{assignment.quantity}</td><td>{assignment.volunteerName || 'Unclaimed'}</td><td><Status value={assignment.status} /></td>
+          </tr>)}
+        </Table>}
+    </section>
+  )
+}
+
+function ShelterDashboard({ user, data, dashboard, run, page }) {
   const shelterId = user.shelterId || 'sh-1'
   const shelter = data?.shelters.find((s) => s.id === shelterId)
   const [form, setForm] = useState({ shelterId, category: 'Blanket', quantity: '', urgency: 'Critical' })
@@ -330,19 +432,25 @@ function ShelterDashboard({ user, data, dashboard, run }) {
 
   return (
     <main className="dashboard-main">
-      <div className="welcome-row"><div><span>Shelter overview</span><h1>{shelter?.name || 'Shelter'}</h1></div></div>
-      <StatCards items={[
-        ['Active requests', requests.filter((r) => !['Delivered', 'Cancelled'].includes(r.status)).length, ClipboardList, 'orange'],
-        ['Items needed', requests.reduce((s, r) => s + Math.max(0, r.quantity - r.fulfilledQuantity), 0), Package, 'blue'],
-        ['Deliveries', assignments.length, Truck, 'teal'],
-        ['Confirmed', assignments.filter((a) => a.confirmed).length, CheckCircle2, 'green'],
-      ]} />
-      <InventorySummary
-        summary={{ ...dashboard?.inventoryTotals, byCategory: dashboard?.inventoryByCategory }}
-        title="Network inventory"
-        scope="All collection centres"
-      />
-      <div className="dashboard-grid two">
+      <div className="welcome-row"><div><span>Shelter · {activePageLabel(page)}</span><h1>{shelter?.name || 'Shelter'}</h1></div></div>
+      {page === 'overview' && <>
+        <StatCards items={[
+          ['Active requests', requests.filter((r) => !['Delivered', 'Cancelled'].includes(r.status)).length, ClipboardList, 'orange'],
+          ['Matched / reserved', requests.reduce((sum, r) => sum + (r.matchedQuantity ?? r.fulfilledQuantity ?? 0), 0), Package, 'blue'],
+          ['Actually delivered', requests.reduce((sum, r) => sum + (r.deliveredQuantity || 0), 0), Truck, 'teal'],
+          ['Receipt confirmed', requests.reduce((sum, r) => sum + (r.confirmedQuantity || 0), 0), CheckCircle2, 'green'],
+        ]} />
+        <InventorySummary
+          summary={{ ...dashboard?.inventoryTotals, byCategory: dashboard?.inventoryByCategory }}
+          title="Network inventory"
+          scope="All collection centres"
+        />
+        <section className="panel">
+          <div className="panel-title"><div><span>Location</span><h2>Shelter details</h2></div></div>
+          <div className="detail-card"><MapPin size={20} /><div><strong>{shelter?.location}</strong><small>Capacity: {shelter?.capacity} people</small></div></div>
+        </section>
+      </>}
+      {page === 'requests' && <>
         <section className="panel">
           <div className="panel-title"><div><span>New need</span><h2>Submit a request</h2></div></div>
           <form className="request-form" onSubmit={submitRequest}>
@@ -352,31 +460,36 @@ function ShelterDashboard({ user, data, dashboard, run }) {
             <button className="primary-btn" type="submit"><Send size={16} /> Submit request</button>
           </form>
         </section>
-        <section className="panel">
-          <div className="panel-title"><div><span>Location</span><h2>Shelter details</h2></div></div>
-          <div className="detail-card"><MapPin size={20} /><div><strong>{shelter?.location}</strong><small>Capacity: {shelter?.capacity} people</small></div></div>
+        <section className="panel table-panel">
+          <div className="panel-title"><div><span>Needs</span><h2>Donation requests</h2></div></div>
+          {requests.length === 0 ? <EmptyState text="No requests submitted yet." /> :
+            <Table headers={['Request', 'Item', 'Requested', 'Matched / reserved', 'Delivered', 'Received', 'Urgency', 'Status', 'Action']}>
+              {requests.map((r) => <tr key={r.id}>
+                <td><b>{r.id}</b></td><td>{r.category}</td><td>{r.quantity}</td>
+                <td>{r.matchedQuantity ?? r.fulfilledQuantity ?? 0}</td><td>{r.deliveredQuantity || 0}</td><td>{r.confirmedQuantity || 0}</td>
+                <td><Urgency value={r.urgency || 'Not recorded'} /></td><td><Status value={r.status} /></td><td>
+                  {r.status === 'Pending' || r.status === 'Partial' ? <button className="small-btn" onClick={() => run(api(`/requests/${r.id}/match`, { method: 'POST' }), 'Smart matching completed')}>Match</button> :
+                    r.status === 'Delivered' ? <span className="muted">Complete</span> : <span className="muted">—</span>}
+                </td>
+              </tr>)}
+            </Table>}
         </section>
-      </div>
-      <section className="panel table-panel">
-        <div className="panel-title"><div><span>Needs</span><h2>Donation requests</h2></div></div>
-        <Table headers={['Request', 'Item', 'Quantity', 'Fulfilled', 'Urgency', 'Status', 'Action']}>
-          {requests.map((r) => <tr key={r.id}><td><b>{r.id}</b></td><td>{r.category}</td><td>{r.quantity}</td><td>{r.fulfilledQuantity}</td><td><Urgency value={r.urgency} /></td><td><Status value={r.status} /></td><td>
-            {r.status === 'Pending' || r.status === 'Partial' ? <button className="small-btn" onClick={() => run(api(`/requests/${r.id}/match`, { method: 'POST' }), 'Smart matching completed')}>Match</button> :
-              r.status === 'Delivered' ? <span className="muted">Complete</span> : <span className="muted">—</span>}
-          </td></tr>)}
-        </Table>
-      </section>
-      {assignments.length > 0 && <section className="panel table-panel">
+      </>}
+      {page === 'deliveries' && <section className="panel table-panel">
         <div className="panel-title"><div><span>Tracking</span><h2>Incoming deliveries</h2></div></div>
-        <Table headers={['Pickup', 'Centre', 'Item', 'Quantity', 'Status', 'Action']}>
-          {assignments.map((a) => <tr key={a.id}><td><b>{a.id}</b></td><td>{a.centreName}</td><td>{a.category}</td><td>{a.quantity}</td><td><Status value={a.status} /></td><td>{a.status === 'Delivered' && !a.confirmed ? <button className="small-btn" onClick={() => run(api(`/assignments/${a.id}/confirm`, { method: 'POST' }), 'Receipt confirmed')}>Confirm receipt</button> : a.confirmed ? <span className="confirmed">Confirmed</span> : '—'}</td></tr>)}
-        </Table>
+        {assignments.length === 0 ? <EmptyState text="There are no incoming deliveries yet." /> :
+          <Table headers={['Pickup', 'Centre', 'Item', 'Quantity', 'Delivery status', 'Shelter receipt']}>
+            {assignments.map((a) => <tr key={a.id}>
+              <td><b>{a.id}</b></td><td>{a.centreName}</td><td>{a.category}</td><td>{a.quantity}</td><td><Status value={a.status} /></td>
+              <td>{a.status === 'Delivered' && !a.confirmed ? <button className="small-btn" onClick={() => run(api(`/assignments/${a.id}/confirm`, { method: 'POST' }), 'Receipt confirmed')}>Confirm receipt</button> : a.confirmed ? <span className="confirmed">Confirmed</span> : <span className="muted">Awaiting delivery</span>}</td>
+            </tr>)}
+          </Table>}
       </section>}
     </main>
   )
 }
 
-function VolunteerDashboard({ user, data, dashboard, run }) {
+function VolunteerDashboard({ user, data, dashboard, run, page }) {
   const volunteerId = user.volunteerId || 'vol-1'
   const available = data?.assignments.filter((a) => a.status === 'Available') || []
   const assigned = data?.assignments.filter((a) => a.volunteerId === volunteerId) || []
@@ -385,55 +498,57 @@ function VolunteerDashboard({ user, data, dashboard, run }) {
 
   return (
     <main className="dashboard-main">
-      <div className="welcome-row"><div><span>Volunteer overview</span><h1>Ready to deliver, {user.name.split(' ')[0]}?</h1></div></div>
-      <StatCards items={[
-        ['Available tasks', available.length, Truck, 'orange'], ['My assignments', metrics.myAssignments, ClipboardList, 'blue'],
-        ['Completed', metrics.completed, CheckCircle2, 'green'],
-        ['Items in transit', metrics.itemsInTransit, Package, 'teal'],
-      ]} />
-      <InventorySummary
-        summary={{ ...dashboard?.inventoryTotals, byCategory: dashboard?.inventoryByCategory }}
-        title="Network inventory"
-        scope="All collection centres"
-      />
-      <section className="panel table-panel">
+      <div className="welcome-row"><div><span>Volunteer · {activePageLabel(page)}</span><h1>Ready to deliver, {user.name.split(' ')[0]}?</h1></div></div>
+      {page === 'overview' && <>
+        <StatCards items={[
+          ['Available tasks', available.length, Truck, 'orange'], ['My assignments', metrics.myAssignments, ClipboardList, 'blue'],
+          ['Completed', metrics.completed, CheckCircle2, 'green'],
+          ['Items in transit', metrics.itemsInTransit, Package, 'teal'],
+        ]} />
+        <InventorySummary
+          summary={{ ...dashboard?.inventoryTotals, byCategory: dashboard?.inventoryByCategory }}
+          title="Network inventory"
+          scope="All collection centres"
+        />
+      </>}
+      {page === 'available-tasks' && <section className="panel table-panel">
         <div className="panel-title"><div><span>Nearby</span><h2>Available pickup tasks</h2></div></div>
         {available.length === 0 ? <EmptyState text="No available pickups right now." /> :
-          <Table headers={['Task', 'From', 'To', 'Item', 'Quantity', 'Status', 'Action']}>
-            {available.map((a) => <tr key={a.id}><td><b>{a.id}</b></td><td>{a.centreName}</td><td>{a.shelterName}</td><td>{a.category}</td><td>{a.quantity}</td><td><Urgency value="High" /></td><td><button className="small-btn primary" onClick={() => run(api(`/assignments/${a.id}/claim`, { method: 'POST', body: JSON.stringify({ volunteerId }) }), 'Pickup claimed successfully')}>Claim task</button></td></tr>)}
+          <Table headers={['Task', 'From', 'To', 'Item', 'Quantity', 'Urgency', 'Action']}>
+            {available.map((a) => <tr key={a.id}><td><b>{a.id}</b></td><td>{a.centreName}</td><td>{a.shelterName}</td><td>{a.category}</td><td>{a.quantity}</td><td><Urgency value={getAssignmentUrgency(a)} /></td><td><button className="small-btn primary" onClick={() => run(api(`/assignments/${a.id}/claim`, { method: 'POST', body: JSON.stringify({ volunteerId }) }), 'Pickup claimed successfully')}>Claim task</button></td></tr>)}
           </Table>}
-      </section>
-      <section className="panel table-panel">
+      </section>}
+      {page === 'my-assignments' && <section className="panel table-panel">
         <div className="panel-title"><div><span>My route</span><h2>Assigned deliveries</h2></div></div>
         {assigned.length === 0 ? <EmptyState text="Claim a task to start a delivery." /> :
-          <Table headers={['Task', 'Collection', 'Shelter', 'Quantity', 'Status', 'Update']}>
-            {assigned.map((a) => <tr key={a.id}><td><b>{a.id}</b></td><td>{a.centreName}</td><td>{a.shelterName}</td><td>{a.quantity}</td><td><Status value={a.status} /></td><td>{nextStatus[a.status] ? <button className="small-btn" onClick={() => run(api(`/assignments/${a.id}/status`, { method: 'PATCH', body: JSON.stringify({ status: nextStatus[a.status] }) }), `Status updated to ${nextStatus[a.status]}`)}>{nextStatus[a.status]}</button> : <span className="confirmed">Delivered</span>}</td></tr>)}
+          <Table headers={['Task', 'Collection', 'Shelter', 'Quantity', 'Urgency', 'Status', 'Update']}>
+            {assigned.map((a) => <tr key={a.id}><td><b>{a.id}</b></td><td>{a.centreName}</td><td>{a.shelterName}</td><td>{a.quantity}</td><td><Urgency value={getAssignmentUrgency(a)} /></td><td><Status value={a.status} /></td><td>{nextStatus[a.status] ? <button className="small-btn" onClick={() => run(api(`/assignments/${a.id}/status`, { method: 'PATCH', body: JSON.stringify({ status: nextStatus[a.status] }) }), `Status updated to ${nextStatus[a.status]}`)}>{nextStatus[a.status]}</button> : <span className="confirmed">Delivered</span>}</td></tr>)}
           </Table>}
-      </section>
+      </section>}
     </main>
   )
 }
 
-function AdminDashboard({ data, dashboard, active }) {
+function AdminDashboard({ data, dashboard, page }) {
   const category = dashboard?.inventoryByCategory || []
   const urgent = data?.requests.filter((r) => r.urgency === 'Critical' && r.status !== 'Delivered') || []
   const recent = data?.transactions.slice(0, 8) || []
 
   return (
     <main className="dashboard-main">
-      <div className="welcome-row"><div><span>Platform operations</span><h1>Winter relief overview</h1></div></div>
-      <StatCards items={[
+      <div className="welcome-row"><div><span>Platform operations · {activePageLabel(page)}</span><h1>Winter relief overview</h1></div></div>
+      {page === 'overview' && <StatCards items={[
         ['Total donations', dashboard?.totalDonations || 0, Package, 'teal'], ['Shelters', dashboard?.totalShelters || 0, Home, 'blue'],
         ['Volunteers', dashboard?.totalVolunteers || 0, Users, 'orange'], ['Active requests', dashboard?.activeRequests || 0, ClipboardList, 'green'],
         ['Pending deliveries', dashboard?.pendingDeliveries || 0, Truck, 'orange'], ['Completed', dashboard?.completedDeliveries || 0, CheckCircle2, 'green'],
-      ]} />
-      <InventorySummary
+      ]} />}
+      {page === 'inventory' && <InventorySummary
         summary={{ ...dashboard?.inventoryTotals, byCategory: dashboard?.inventoryByCategory }}
         title="Network inventory"
         scope="All collection centres"
-      />
-      <div className="dashboard-grid two">
-        <section className="panel">
+      />}
+      {(page === 'overview' || page === 'inventory' || page === 'operations') && <div className="dashboard-grid two">
+        {(page === 'overview' || page === 'inventory') && <section className="panel">
           <div className="panel-title"><div><span>All collection centres</span><h2>Inventory distribution</h2></div></div>
           <div className="chart">
             {category.map((item) => (
@@ -449,20 +564,20 @@ function AdminDashboard({ data, dashboard, active }) {
             ))}
           </div>
           <div className="chart-legend"><span><i className="available" /> Available</span><span><i className="reserved" /> Reserved</span><span><i className="claimed" /> Claimed</span><span><i className="delivered" /> Delivered</span></div>
-        </section>
-        <section className="panel">
+        </section>}
+        {(page === 'overview' || page === 'operations') && <section className="panel">
           <div className="panel-title"><div><span>Priority</span><h2>Critical requirements</h2></div></div>
           {urgent.length === 0 ? <EmptyState text="No critical requirements." /> :
             <div className="requirement-list">{urgent.map((r) => <div key={r.id}><div className="req-icon"><AlertCircle size={18} /></div><div><strong>{r.shelterName}</strong><small>{r.quantity} {r.category} · {r.location}</small></div><Urgency value={r.urgency} /></div>)}</div>}
-        </section>
-      </div>
-      <section className="panel table-panel">
+        </section>}
+      </div>}
+      {page === 'operations' && <section className="panel table-panel">
         <div className="panel-title"><div><span>Audit</span><h2>Recent activity</h2></div></div>
         {recent.length === 0 ? <EmptyState text="No activity recorded." /> :
           <Table headers={['Time', 'Donation', 'Movement', 'Quantity', 'Assignment']}>
             {recent.map((t) => <tr key={t.id}><td>{new Date(t.timestamp).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}</td><td><b>{t.donationId}</b></td><td>{t.type}</td><td>{t.quantity}</td><td>{t.assignmentId || '—'}</td></tr>)}
           </Table>}
-      </section>
+      </section>}
     </main>
   )
 }

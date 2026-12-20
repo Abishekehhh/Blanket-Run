@@ -40,6 +40,25 @@ function summarizeInventory(donations) {
   }), { total: 0, available: 0, reserved: 0, claimed: 0, delivered: 0, byCategory: [] });
 }
 
+function withRequestProgress(request, assignments = db.assignments) {
+  const requestAssignments = assignments.filter((assignment) => assignment.requestId === request.id);
+  const matchedQuantity = request.fulfilledQuantity
+    ?? requestAssignments.reduce((total, assignment) => total + assignment.quantity, 0);
+  const deliveredQuantity = requestAssignments
+    .filter((assignment) => assignment.status === 'Delivered')
+    .reduce((total, assignment) => total + assignment.quantity, 0);
+  const confirmedQuantity = requestAssignments
+    .filter((assignment) => assignment.status === 'Delivered' && assignment.confirmed)
+    .reduce((total, assignment) => total + assignment.quantity, 0);
+  return { ...request, matchedQuantity, deliveredQuantity, confirmedQuantity };
+}
+
+function stateSnapshot() {
+  const state = clone(db);
+  state.requests = state.requests.map((request) => withRequestProgress(request, state.assignments));
+  return state;
+}
+
 function haversine(a, b) {
   const toRad = (n) => (n * Math.PI) / 180;
   const dLat = toRad(b.lat - a.lat);
@@ -158,7 +177,7 @@ app.post('/api/auth/login', (req, res) => {
   res.json({ token: `local-${role}-${user.id}`, user });
 });
 
-app.get('/api/state', (_req, res) => res.json(clone(db)));
+app.get('/api/state', (_req, res) => res.json(stateSnapshot()));
 
 app.get('/api/dashboard', (_req, res) => {
   const activeRequests = db.requests.filter((r) => r.status !== 'Delivered' && r.status !== 'Cancelled').length;
@@ -297,7 +316,7 @@ app.post('/api/requests/:id/match', (req, res) => {
       shelterName: request.shelterName, shelterLocation: request.location,
       donationId: candidate.donation.id, centreId: candidate.donation.centreId,
       centreName: candidate.donation.centreName, centreLocation: candidate.donation.location,
-      category: request.category, quantity: qty, status: 'Available',
+      category: request.category, urgency: request.urgency, quantity: qty, status: 'Available',
       volunteerId: null, volunteerName: null, confirmed: false,
       createdAt: now(), history: [{ status: 'Available', timestamp: now() }],
     };
@@ -315,7 +334,7 @@ app.post('/api/requests/:id/match', (req, res) => {
   request.matches = matches;
   request.status = remaining === 0 ? 'Matched' : 'Partial';
   save();
-  res.json({ request, matches, remaining });
+  res.json({ request: withRequestProgress(request), matches, remaining });
 });
 
 app.post('/api/assignments/:id/claim', (req, res) => {
@@ -371,7 +390,7 @@ app.patch('/api/assignments/:id/status', (req, res) => {
   activity(assignment.donationId, status === 'Delivered' ? 'DELIVERED' : 'STATUS_UPDATE', assignment.quantity, assignment.id, { status });
   if (status === 'Delivered') {
     const request = db.requests.find((r) => r.id === assignment.requestId);
-    if (request && request.fulfilledQuantity >= request.quantity) request.status = 'In Delivery';
+    if (request && request.status !== 'Cancelled') request.status = 'In Delivery';
   }
   save();
   res.json(assignment);
@@ -383,10 +402,11 @@ app.post('/api/assignments/:id/confirm', (req, res) => {
   if (assignment.status !== 'Delivered') return res.status(400).json({ error: 'Only delivered donations can be confirmed.' });
   assignment.confirmed = true;
   assignment.confirmedAt = now();
+  const request = db.requests.find((r) => r.id === assignment.requestId);
   const requestAssignments = db.assignments.filter((a) => a.requestId === assignment.requestId);
-  if (requestAssignments.every((a) => a.confirmed)) {
-    const request = db.requests.find((r) => r.id === assignment.requestId);
-    if (request) request.status = 'Delivered';
+  if (request && requestAssignments.every((a) => a.confirmed)) {
+    const progress = withRequestProgress(request, db.assignments);
+    request.status = progress.confirmedQuantity >= request.quantity ? 'Delivered' : 'Partial';
   }
   activity(assignment.donationId, 'CONFIRMED', assignment.quantity, assignment.id);
   save();

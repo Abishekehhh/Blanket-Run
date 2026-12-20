@@ -95,10 +95,14 @@ async function runWorkflowTest() {
     const match = await request('http://localhost:4101/api/requests/req-001/match', { method: 'POST' });
     assert.equal(match.status, 200);
     assert.ok(match.body.matches.length > 0);
+    assert.equal(match.body.request.matchedQuantity, 40);
+    assert.equal(match.body.request.deliveredQuantity, 0);
+    assert.equal(match.body.request.confirmedQuantity, 0);
 
     const { state: stateBeforeClaim } = await assertInventoryConsistent();
     const assignment = stateBeforeClaim.assignments.find((item) => item.requestId === 'req-001');
     assert.ok(assignment);
+    assert.equal(assignment.urgency, 'Critical');
     assert.equal(stateBeforeClaim.assignments.filter((item) => item.requestId === 'req-001').length, 1);
     const donationBeforeClaim = stateBeforeClaim.donations.find((item) => item.id === assignment.donationId);
 
@@ -120,6 +124,7 @@ async function runWorkflowTest() {
     assert.equal(savedDonation.claimed, donationBeforeClaim.claimed + assignment.quantity);
     assert.equal(savedDonation.reserved, donationBeforeClaim.reserved - assignment.quantity);
     assert.equal(stateAfterClaim.transactions.filter((item) => item.type === 'CLAIMED' && item.assignmentId === assignment.id).length, 1);
+    assert.equal(stateAfterClaim.requests.find((item) => item.id === assignment.requestId).deliveredQuantity, 0);
 
     for (const status of ['Picked Up', 'In Transit', 'Delivered']) {
       const result = await request(`http://localhost:4101/api/assignments/${assignment.id}/status`, {
@@ -128,14 +133,29 @@ async function runWorkflowTest() {
         body: JSON.stringify({ status }),
       });
       assert.equal(result.status, 200);
+      const { state } = await assertInventoryConsistent();
+      const requestProgress = state.requests.find((item) => item.id === assignment.requestId);
+      if (status === 'Delivered') {
+        assert.equal(requestProgress.deliveredQuantity, assignment.quantity);
+        assert.equal(requestProgress.confirmedQuantity, 0);
+        assert.equal(requestProgress.status, 'In Delivery');
+      } else {
+        assert.equal(requestProgress.deliveredQuantity, 0);
+        assert.equal(requestProgress.confirmedQuantity, 0);
+      }
     }
     const confirmation = await request(`http://localhost:4101/api/assignments/${assignment.id}/confirm`, { method: 'POST' });
     assert.equal(confirmation.status, 200);
-    const { dashboard: dashboardAfterDelivery } = await assertInventoryConsistent();
+    const { state: stateAfterConfirmation, dashboard: dashboardAfterDelivery } = await assertInventoryConsistent();
     assert.equal(dashboardAfterDelivery.inventoryTotals.claimed, 0);
     assert.equal(dashboardAfterDelivery.inventoryTotals.delivered, assignment.quantity);
+    const confirmedRequest = stateAfterConfirmation.requests.find((item) => item.id === assignment.requestId);
+    assert.equal(confirmedRequest.deliveredQuantity, assignment.quantity);
+    assert.equal(confirmedRequest.confirmedQuantity, assignment.quantity);
+    assert.equal(confirmedRequest.status, 'Delivered');
+    assert.ok(stateAfterConfirmation.transactions.some((item) => item.type === 'CONFIRMED' && item.assignmentId === assignment.id));
 
-    console.log('API workflow, inventory reconciliation and concurrent claim tests passed');
+    console.log('API workflow, request progress, urgency, inventory reconciliation and concurrent claim tests passed');
   } catch (error) {
     console.error(error);
     process.exitCode = 1;
